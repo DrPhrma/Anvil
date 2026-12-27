@@ -2,7 +2,7 @@
 
 # ⚒️ Anvil
 
-**Nineteen everyday tools, forged into one page.**
+**Twenty-seven everyday tools, forged into one page.**
 Text, study, conversion, generation, image, fun, and developer utilities — no sign-up, no server, no build step.
 
 [![Live demo](https://img.shields.io/badge/demo-live-6D63F6?style=for-the-badge&logo=googlechrome&logoColor=white)](https://<your-username>.github.io/anvil/)
@@ -38,7 +38,12 @@ Every tab you keep for a case converter, a JSON formatter, a coin flip — one p
 |---|---|---|---|
 | Lorem ipsum generator | Image to Base64 | Yes / No oracle | JSON formatter |
 | Dummy data generator | Image resizer | Random picker | CSS minifier |
-| Random name generator | | Coin flip & dice roller | Markdown preview |
+| Random name generator | Image format converter | Coin flip & dice roller | Markdown preview |
+| | Image compressor | | Base64 & URL encoder |
+| | Photo adjustments | | UUID generator |
+| | Image details | | Timestamp converter |
+| | | | Hash generator |
+
 
 ## Highlights
 
