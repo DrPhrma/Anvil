@@ -1053,6 +1053,93 @@ This is **bold**, this is *italic*, and this is \`code\`.
     }
   });
 
+
+  /* ---------------- IMAGE: Format Converter ---------------- */
+  TOOLS.push({
+    id: "image-format-converter", category: "image", name: "Image format converter",
+    desc: "Convert PNG, JPEG, WebP, and PNG-based ICO files locally.",
+    icon: '<path d="M4 4h16v16H4z"/><path d="M4 15l5-5 4 4 3-3 4 4"/><circle cx="9" cy="8" r="1.5"/>',
+    render: () => `
+      <label class="dropzone" for="if-file">Choose an image<input id="if-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp"></label>
+      <div class="field" style="margin-top:14px"><label for="if-format">Output format</label><select id="if-format"><option value="image/png">PNG</option><option value="image/jpeg">JPEG</option><option value="image/webp">WebP</option><option value="image/x-icon">ICO (PNG-backed)</option></select></div>
+      <div class="field" id="if-bg-wrap" style="display:none"><label for="if-bg">JPEG background colour</label><input id="if-bg" type="text" value="#ffffff" placeholder="#ffffff"></div>
+      <img id="if-preview" class="img-preview" style="display:none">
+      <p class="hint" id="if-info">Choose a file to begin. Animated images are converted as a still frame.</p>
+      <button class="btn btn-primary btn-block" id="if-save" disabled>Convert and download</button>`,
+    init: root => {
+      const file=root.querySelector("#if-file"), format=root.querySelector("#if-format"), preview=root.querySelector("#if-preview"), save=root.querySelector("#if-save"), info=root.querySelector("#if-info"), bg=root.querySelector("#if-bg-wrap");
+      let img=null, name="image";
+      function load(f){ if(!f)return; if(!f.type.startsWith("image/")){info.textContent="Please choose a valid image.";return;} name=f.name.replace(/\.[^.]+$/,""); const url=URL.createObjectURL(f); const image=new Image(); image.onload=()=>{if(img)URL.revokeObjectURL(img.src);img=image;preview.src=url;preview.style.display="block";info.textContent=`${image.naturalWidth} × ${image.naturalHeight} · ${(f.size/1024).toFixed(1)} KB`;save.disabled=false;};image.onerror=()=>{URL.revokeObjectURL(url);info.textContent="This image could not be decoded by your browser.";};image.src=url; }
+      file.addEventListener("change",()=>load(file.files[0]));
+      format.addEventListener("change",()=>{bg.style.display=format.value==="image/jpeg"?"block":"none";});
+      function canvasBlob(canvas,type,quality){return new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error("Encoding failed for this format.")),type,quality));}
+      save.addEventListener("click",async()=>{if(!img)return;save.disabled=true;try{const c=document.createElement("canvas");c.width=img.naturalWidth;c.height=img.naturalHeight;const ctx=c.getContext("2d");if(format.value==="image/jpeg"){ctx.fillStyle=bg.querySelector("input").value||"#fff";ctx.fillRect(0,0,c.width,c.height);}ctx.drawImage(img,0,0);let blob,ext;if(format.value==="image/x-icon"){const png=await canvasBlob(c,"image/png");const bytes=new Uint8Array(await png.arrayBuffer());const ico=new Uint8Array(22+bytes.length);const view=new DataView(ico.buffer);view.setUint16(2,1,true);view.setUint16(4,1,true);ico[6]=c.width>=256?0:c.width;ico[7]=c.height>=256?0:c.height;ico[8]=0;ico[9]=0;view.setUint16(10,1,true);view.setUint16(12,32,true);view.setUint32(14,bytes.length,true);view.setUint32(18,22,true);ico.set(bytes,22);blob=new Blob([ico],{type:"image/x-icon"});ext="ico";}else{blob=await canvasBlob(c,format.value,.92);ext=format.value.split("/")[1];if(blob.type!==format.value)throw new Error("Your browser does not support this output format.");}const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=name+"."+ext;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);info.textContent="Conversion complete · "+(blob.size/1024).toFixed(1)+" KB";}catch(e){info.textContent=e.message;}finally{save.disabled=false;}});
+    }
+  });
+
+  /* ---------------- IMAGE: Image Compressor ---------------- */
+  TOOLS.push({
+    id:"image-compressor",category:"image",name:"Image compressor",desc:"Reduce image file size with a quality preview and download.",
+    icon:'<path d="M4 7h16M7 4v6m10-6v6M4 17h16M7 14v6m10-6v6"/>',
+    render:()=>`<label class="dropzone" for="ic-file">Choose JPEG, PNG, or WebP<input id="ic-file" type="file" accept="image/jpeg,image/png,image/webp"></label>
+      <div class="field" style="margin-top:14px"><label for="ic-quality">Quality: <strong id="ic-qv">80%</strong></label><input id="ic-quality" type="range" min="10" max="100" value="80"></div>
+      <div class="field"><label for="ic-format">Output</label><select id="ic-format"><option value="image/webp">WebP (usually smallest)</option><option value="image/jpeg">JPEG</option><option value="image/png">PNG (lossless; quality ignored)</option></select></div>
+      <img id="ic-preview" class="img-preview" style="display:none"><p class="hint" id="ic-stats">Choose an image to compare sizes.</p><button id="ic-save" class="btn btn-primary btn-block" disabled>Download compressed image</button>`,
+    init:root=>{const file=root.querySelector("#ic-file"),q=root.querySelector("#ic-quality"),qv=root.querySelector("#ic-qv"),fmt=root.querySelector("#ic-format"),preview=root.querySelector("#ic-preview"),stats=root.querySelector("#ic-stats"),save=root.querySelector("#ic-save");let img=null,original=0,name="image",blob=null;
+      function render(){if(!img)return;qv.textContent=q.value+"%";const c=document.createElement("canvas");c.width=img.naturalWidth;c.height=img.naturalHeight;c.getContext("2d").drawImage(img,0,0);c.toBlob(b=>{if(!b)return;blob=b;preview.src=URL.createObjectURL(b);preview.style.display="block";const delta=original?Math.round((1-b.size/original)*100):0;stats.textContent=`Original ${(original/1024).toFixed(1)} KB → ${(b.size/1024).toFixed(1)} KB · ${delta>=0?delta+"% smaller":Math.abs(delta)+"% larger"}`;save.disabled=false;},fmt.value,Number(q.value)/100);}
+      file.addEventListener("change",()=>{const f=file.files[0];if(!f)return;original=f.size;name=f.name.replace(/\.[^.]+$/,"");const u=URL.createObjectURL(f);img=new Image();img.onload=()=>{render();};img.onerror=()=>stats.textContent="Could not decode this image.";img.src=u;});q.addEventListener("input",render);fmt.addEventListener("change",render);save.addEventListener("click",()=>{if(!blob)return;const ext=blob.type.split("/")[1];const u=URL.createObjectURL(blob);const a=document.createElement("a");a.href=u;a.download=name+"-compressed."+ext;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);});
+    }
+  });
+
+  /* ---------------- IMAGE: Photo Adjustments ---------------- */
+  TOOLS.push({
+    id:"photo-adjust",category:"image",name:"Photo adjustments",desc:"Improve brightness, contrast, and colour with browser-native controls.",
+    icon:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M4.93 4.93l2.12 2.12m9.9 9.9 2.12 2.12M2 12h3m14 0h3M4.93 19.07l2.12-2.12m9.9-9.9 2.12-2.12"/>',
+    render:()=>`<label class="dropzone" for="pa-file">Choose a photo<input id="pa-file" type="file" accept="image/*"></label><img id="pa-preview" class="img-preview" style="display:none">
+      <div id="pa-controls" style="display:none;margin-top:16px"><div class="field"><label>Brightness <span id="pa-bv">100%</span></label><input id="pa-b" type="range" min="50" max="180" value="100"></div><div class="field"><label>Contrast <span id="pa-cv">100%</span></label><input id="pa-c" type="range" min="50" max="180" value="100"></div><div class="field"><label>Saturation <span id="pa-sv">100%</span></label><input id="pa-s" type="range" min="0" max="200" value="100"></div><button class="btn btn-ghost btn-block" id="pa-reset">Reset adjustments</button><button class="btn btn-primary btn-block" id="pa-save">Download enhanced photo</button></div><p class="hint">These are traditional image adjustments, not AI enhancement.</p><canvas id="pa-canvas" style="display:none"></canvas>`,
+    init:root=>{const file=root.querySelector("#pa-file"),preview=root.querySelector("#pa-preview"),controls=root.querySelector("#pa-controls"),canvas=root.querySelector("#pa-canvas"),ctx=canvas.getContext("2d");let img=null,name="photo";const ids=["b","c","s"];function draw(){if(!img)return;canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;ctx.filter=`brightness(${root.querySelector("#pa-b").value}%) contrast(${root.querySelector("#pa-c").value}%) saturate(${root.querySelector("#pa-s").value}%)`;ctx.drawImage(img,0,0);preview.src=canvas.toDataURL("image/jpeg",.9);ids.forEach(k=>root.querySelector("#pa-"+k+"v").textContent=root.querySelector("#pa-"+k).value+"%");}file.addEventListener("change",()=>{const f=file.files[0];if(!f)return;name=f.name.replace(/\.[^.]+$/,"");const u=URL.createObjectURL(f);img=new Image();img.onload=()=>{controls.style.display="block";preview.style.display="block";draw();URL.revokeObjectURL(u);};img.onerror=()=>{URL.revokeObjectURL(u);};img.src=u;});ids.forEach(k=>root.querySelector("#pa-"+k).addEventListener("input",draw));root.querySelector("#pa-reset").addEventListener("click",()=>{ids.forEach(k=>root.querySelector("#pa-"+k).value=100);draw();});root.querySelector("#pa-save").addEventListener("click",()=>canvas.toBlob(b=>{if(!b)return;const u=URL.createObjectURL(b),a=document.createElement("a");a.href=u;a.download=name+"-enhanced.jpg";a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);},"image/jpeg",.92));}
+  });
+
+  /* ---------------- IMAGE: Image Details ---------------- */
+  TOOLS.push({
+    id:"image-details",category:"image",name:"Image details",desc:"Inspect dimensions, file size, type, and aspect ratio.",
+    icon:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
+    render:()=>`<label class="dropzone" for="id-file">Choose an image<input id="id-file" type="file" accept="image/*"></label><div id="id-result" style="margin-top:14px"></div>`,
+    init:root=>{const file=root.querySelector("#id-file"),out=root.querySelector("#id-result");file.addEventListener("change",()=>{const f=file.files[0];if(!f)return;const u=URL.createObjectURL(f),img=new Image();img.onload=()=>{const rows=[["Name",f.name],["Format",f.type||"Unknown"],["Dimensions",img.naturalWidth+" × "+img.naturalHeight+" px"],["Aspect ratio",(img.naturalWidth/gcd(img.naturalWidth,img.naturalHeight))+":"+(img.naturalHeight/gcd(img.naturalWidth,img.naturalHeight))],["File size",(f.size/1024).toFixed(2)+" KB"],["Last modified",new Date(f.lastModified).toLocaleString()]];out.innerHTML=rows.map(([k,v])=>`<div class="list-item"><span>${esc(k)}</span><strong>${esc(v)}</strong></div>`).join("");URL.revokeObjectURL(u);};img.onerror=()=>out.textContent="Could not read image metadata.";img.src=u;});function gcd(a,b){return b?gcd(b,a%b):a;}}
+  });
+
+  /* ---------------- DEVELOPER: Base64 + URL tools ---------------- */
+  TOOLS.push({
+    id:"base64-url",category:"developer",name:"Base64 & URL encoder",desc:"Encode or decode Base64 and URL-safe text.",
+    icon:'<path d="M4 7h16M4 12h16M4 17h16"/><path d="M8 4v16m8-16v16"/>',
+    render:()=>`<div class="field"><label for="bu-input">Input text</label><textarea id="bu-input" class="mono" placeholder="Enter text..."></textarea></div><div class="row-wrap"><button class="btn btn-ghost btn-sm" id="bu-be">Base64 encode</button><button class="btn btn-ghost btn-sm" id="bu-bd">Base64 decode</button><button class="btn btn-ghost btn-sm" id="bu-ue">URL encode</button><button class="btn btn-ghost btn-sm" id="bu-ud">URL decode</button></div><div class="field" style="margin-top:14px"><label>Output</label><div id="bu-out" class="output-box mono-out"></div><div class="copy-row"><button class="btn btn-ghost btn-sm" id="bu-copy">Copy output</button></div></div>`,
+    init:root=>{const input=root.querySelector("#bu-input"),out=root.querySelector("#bu-out");function run(fn){try{out.textContent=fn(input.value);}catch(e){out.textContent="Invalid input: "+e.message;}}root.querySelector("#bu-be").onclick=()=>run(s=>btoa(unescape(encodeURIComponent(s))));root.querySelector("#bu-bd").onclick=()=>run(s=>decodeURIComponent(escape(atob(s.trim()))));root.querySelector("#bu-ue").onclick=()=>run(encodeURIComponent);root.querySelector("#bu-ud").onclick=()=>run(decodeURIComponent);root.querySelector("#bu-copy").onclick=()=>copy(out.textContent);}
+  });
+
+  /* ---------------- DEVELOPER: UUID Generator ---------------- */
+  TOOLS.push({
+    id:"uuid-generator",category:"developer",name:"UUID generator",desc:"Generate random UUID v4 identifiers.",
+    icon:'<path d="M8 4H4v4m0-4 6 6m6 4 4 6m0-4v4h-4M4 16v4h4m-4 0 6-6m6-4 4-6m0 4V4h-4"/>',
+    render:()=>`<div class="field"><label for="ug-count">How many UUIDs?</label><input id="ug-count" type="number" min="1" max="100" value="5"></div><button class="btn btn-primary btn-block" id="ug-run">Generate UUIDs</button><div class="output-box mono-out" id="ug-out" style="margin-top:14px"></div><div class="copy-row"><button class="btn btn-ghost btn-sm" id="ug-copy">Copy all</button></div>`,
+    init:root=>{const out=root.querySelector("#ug-out");function run(){const n=Math.max(1,Math.min(100,Number(root.querySelector("#ug-count").value)||1));const make=()=>crypto.randomUUID?crypto.randomUUID(): "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,c=>{const r=crypto.getRandomValues(new Uint8Array(1))[0]%16;return(c==="x"?r:(r&3|8)).toString(16);});out.textContent=Array.from({length:n},make).join("\n");}root.querySelector("#ug-run").onclick=run;root.querySelector("#ug-copy").onclick=()=>copy(out.textContent);run();}
+  });
+
+  /* ---------------- DEVELOPER: Timestamp Converter ---------------- */
+  TOOLS.push({
+    id:"timestamp-converter",category:"developer",name:"Timestamp converter",desc:"Convert Unix timestamps and readable dates in both directions.",
+    icon:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    render:()=>`<div class="field"><label for="ts-input">Unix timestamp (seconds or milliseconds)</label><input id="ts-input" type="number" placeholder="e.g. 1735689600"></div><button class="btn btn-ghost btn-block" id="ts-to-date">Convert to date</button><div id="ts-date" class="output-box mono-out" style="margin-top:10px"></div><hr class="divider"><div class="field"><label for="ts-date-input">Date / time</label><input id="ts-date-input" type="text" placeholder="2026-12-28T12:00:00Z"></div><button class="btn btn-ghost btn-block" id="ts-to-unix">Convert to Unix timestamp</button><div id="ts-unix" class="output-box mono-out" style="margin-top:10px"></div>`,
+    init:root=>{root.querySelector("#ts-to-date").onclick=()=>{const n=Number(root.querySelector("#ts-input").value);const ms=Math.abs(n)<1e12?n*1000:n;const d=new Date(ms);root.querySelector("#ts-date").textContent=Number.isFinite(n)&&!isNaN(d.getTime())?d.toISOString()+" · "+d.toLocaleString():"Invalid timestamp";};root.querySelector("#ts-to-unix").onclick=()=>{const d=new Date(root.querySelector("#ts-date-input").value),out=root.querySelector("#ts-unix");out.textContent=isNaN(d.getTime())?"Invalid date":Math.floor(d.getTime()/1000)+" seconds · "+d.getTime()+" milliseconds";};}
+  });
+
+  /* ---------------- DEVELOPER: Hash Generator ---------------- */
+  TOOLS.push({
+    id:"hash-generator",category:"developer",name:"Hash generator",desc:"Calculate SHA-1, SHA-256, SHA-384, and SHA-512 hashes locally.",
+    icon:'<path d="M4 8h16M4 16h16M9 3 7 21m10-18-2 18"/>',
+    render:()=>`<div class="field"><label for="hg-input">Text to hash</label><textarea id="hg-input" placeholder="Enter text..."></textarea></div><div class="field"><label for="hg-algo">Algorithm</label><select id="hg-algo"><option>SHA-256</option><option>SHA-1</option><option>SHA-384</option><option>SHA-512</option></select></div><button class="btn btn-primary btn-block" id="hg-run">Calculate hash</button><div class="field" style="margin-top:14px"><label>Digest</label><div id="hg-out" class="output-box mono-out"></div><div class="copy-row"><button class="btn btn-ghost btn-sm" id="hg-copy">Copy hash</button></div></div><p class="hint">Web Crypto requires a secure context (HTTPS or localhost).</p>`,
+    init:root=>{const out=root.querySelector("#hg-out");root.querySelector("#hg-run").onclick=async()=>{try{const data=new TextEncoder().encode(root.querySelector("#hg-input").value);const hash=await crypto.subtle.digest(root.querySelector("#hg-algo").value,data);out.textContent=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("");}catch(e){out.textContent="Hashing unavailable in this browser context.";}};root.querySelector("#hg-copy").onclick=()=>copy(out.textContent);}
+  });
+
   /* expose */
   window.ANVIL_TOOLS = TOOLS;
   window.Anvil = window.Anvil || {};
