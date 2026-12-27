@@ -2,7 +2,7 @@
 
 # ⚒️ Anvil
 
-**Twenty-seven everyday tools, forged into one page.**
+**Thirty-one everyday tools, forged into one page.**
 Text, study, conversion, generation, image, fun, and developer utilities — no sign-up, no server, no build step.
 
 [![Live demo](https://img.shields.io/badge/demo-live-6D63F6?style=for-the-badge&logo=googlechrome&logoColor=white)](https://<your-username>.github.io/anvil/)
@@ -105,3 +105,14 @@ Every tool is one object in the `TOOLS` array in `js/tools.js`:
 ## Contributing
 
 Issues and pull requests are welcome. If you're adding a tool, keep it dependency-free and client-side only, matching the pattern above.
+
+
+## Media, web, and file tools
+
+| Category | Tools |
+|---|---|
+| Media | YouTube thumbnail extractor, direct media URL saver |
+| Web | HTML metadata inspector (paste page source) |
+| Files | ZIP creator (local, store-only archive) |
+
+**Compatibility notes:** The direct media saver requires a direct HTTPS media-file URL and a host that permits browser CORS requests. It does not extract media from Pinterest pin pages or Reddit post pages. The YouTube utility retrieves public thumbnails, not video files. The metadata inspector analyses HTML source pasted by the user; it does not fetch arbitrary websites. ZIP creation is performed locally without compression.
